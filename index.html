@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AI Health Assistant</title>
+<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;600&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<style>
+body {
+  font-family: 'Poppins', sans-serif;
+  margin: 0;
+  background: linear-gradient(135deg, #e3f2fd, #ffffff);
+}
+.container {
+  max-width: 900px;
+  margin: auto;
+  padding: 20px;
+}
+.card {
+  background: rgba(255,255,255,0.8);
+  backdrop-filter: blur(10px);
+  padding: 20px;
+  border-radius: 15px;
+  margin-top: 20px;
+  box-shadow: 0 8px 20px rgba(0,0,0,0.1);
+}
+input, select, textarea {
+  width: 100%;
+  padding: 10px;
+  margin-top: 10px;
+  border-radius: 10px;
+  border: 1px solid #ccc;
+}
+button {
+  margin-top: 15px;
+  padding: 12px;
+  width: 100%;
+  border: none;
+  border-radius: 10px;
+  background: #2196f3;
+  color: white;
+  font-size: 16px;
+  cursor: pointer;
+}
+.result {
+  margin-top: 20px;
+}
+.badge {
+  padding: 5px 10px;
+  border-radius: 10px;
+  color: white;
+}
+.low {background: green;}
+.medium {background: orange;}
+.high {background: red;}
+canvas {margin-top:20px;}
+</style>
+</head>
+<body>
+<div class="container">
+<h1>🤖 AI Health Assistant</h1>
+
+<div class="card">
+<h3>Enter Symptoms</h3>
+<textarea id="symptoms" placeholder="e.g. fever, headache since 2 days"></textarea>
+
+<h3>Personal Details</h3>
+<input type="number" id="age" placeholder="Age">
+<select id="gender">
+<option value="male">Male</option>
+<option value="female">Female</option>
+</select>
+<input type="text" id="conditions" placeholder="Existing conditions (diabetes, BP)">
+
+<button onclick="analyze()">Analyze Symptoms</button>
+</div>
+
+<div id="loading" style="display:none;">Analyzing symptoms using AI...</div>
+
+<div id="output" class="card" style="display:none;"></div>
+
+<canvas id="chart"></canvas>
+
+<div class="card">
+<p><b>Disclaimer:</b> This is not a medical diagnosis. Please consult a doctor.</p>
+</div>
+</div>
+
+<script>
+const diseases = [
+  {name:"Flu", symptoms:{fever:3, cough:2, headache:2, fatigue:2}, severity:"medium"},
+  {name:"COVID-19", symptoms:{fever:3, cough:3, breathing:4, fatigue:2}, severity:"high"},
+  {name:"Migraine", symptoms:{headache:4, nausea:2, sensitivity:2}, severity:"low"},
+  {name:"Heart Issue", symptoms:{chest:5, breathing:4, fatigue:3}, severity:"critical"}
+];
+
+function extractSymptoms(text) {
+  text = text.toLowerCase();
+  const keywords = ["fever","cough","headache","fatigue","breathing","chest","nausea","weakness"];
+  return keywords.filter(k => text.includes(k));
+}
+
+function analyze() {
+  document.getElementById("loading").style.display = "block";
+  setTimeout(() => {
+    const text = document.getElementById("symptoms").value;
+    const age = document.getElementById("age").value;
+    const extracted = extractSymptoms(text);
+
+    let results = diseases.map(d => {
+      let score = 0;
+      extracted.forEach(s => {
+        if(d.symptoms[s]) score += d.symptoms[s];
+      });
+      return {name:d.name, score:score, severity:d.severity};
+    });
+
+    results.sort((a,b)=>b.score-a.score);
+    const top = results.slice(0,3);
+
+    let outputHTML = "<h3>Results</h3>";
+    top.forEach(r => {
+      let urgency = r.severity=="critical"?"🔴 Immediate":r.severity=="high"?"🟡 Doctor":"🟢 Home";
+      outputHTML += `<div class='result'>
+        <h4>${r.name}</h4>
+        <p>Confidence: ${r.score*10}%</p>
+        <p class='badge ${r.severity}'>${r.severity.toUpperCase()}</p>
+        <p>${urgency}</p>
+      </div>`;
+    });
+
+    document.getElementById("output").innerHTML = outputHTML;
+    document.getElementById("output").style.display = "block";
+    document.getElementById("loading").style.display = "none";
+
+    const ctx = document.getElementById('chart');
+    new Chart(ctx, {
+      type: 'bar',
+      data: {
+        labels: top.map(t=>t.name),
+        datasets: [{
+          label: 'Risk Score',
+          data: top.map(t=>t.score)
+        }]
+      }
+    });
+
+    saveHistory(top);
+
+  }, 1500);
+}
+
+function saveHistory(data) {
+  let history = JSON.parse(localStorage.getItem("history") || "[]");
+  history.push({date:new Date(), data});
+  localStorage.setItem("history", JSON.stringify(history));
+}
+</script>
+</body>
+</html>
